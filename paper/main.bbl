@@ -1,0 +1,95 @@
+\begin{thebibliography}{10}
+
+\bibitem{anh2026pcrr}
+Lang Hong~Nguyet Anh and Ho~Viet~Duc Luong.
+\newblock Patch-conditioned regression recovery from partial success in coding
+  agents.
+\newblock {\em arXiv preprint arXiv:2612.41320 (Accepted at Findings of AAMAS
+  2027)}, 2026.
+
+\bibitem{antoniades2025swesearch}
+Antonis Antoniades, Albert {\"O}rwall, Kexun Zhang, Yuxi Xie, Anirudh Goyal,
+  and William Wang.
+\newblock {SWE-Search}: Enhancing software agents with monte carlo tree search
+  and iterative refinement.
+\newblock In {\em International Conference on Learning Representations (ICLR)},
+  2025.
+
+\bibitem{bairi2024codeplan}
+Ramakrishna Bairi, Atharv Sonwane, Aditya Kanade, Vageesh~D. C., Arun Iyer,
+  Suresh Parthasarathy, Sriram Rajamani, B.~Ashok, and Shashank Shet.
+\newblock {CodePlan}: Repository-level coding using {LLMs} and planning.
+\newblock {\em Proceedings of the ACM on Software Engineering (FSE)},
+  1:675--698, 2024.
+
+\bibitem{goel2026overedit}
+Aakash Goel, Benjamin Steenhoek, and Yu~Hu.
+\newblock How much do coding agents over-edit, and why? an empirical study of
+  unneeded edits in repository-level agent patches.
+\newblock {\em arXiv preprint arXiv:2611.34875}, 2026.
+
+\bibitem{hao2026far}
+Haoran Hao, Shahram~Najam Syed, Jeffrey Ichnowski, and Jeff Schneider.
+\newblock {FAR}: Failure-aware retry for test-time recovery and continual
+  policy improvement.
+\newblock {\em arXiv preprint arXiv:2607.01111}, 2026.
+
+\bibitem{he2026pivotopd}
+Yinghui He, Yapei Chang, Khushi Bhardwaj, Daniele Molinari, Tugrul Konuk, Jan
+  Kautz, and Ali Hatamizadeh.
+\newblock {PivotOPD}: Learning to recover from pivotal mistakes in multi-turn
+  agents.
+\newblock {\em arXiv preprint arXiv:2609.40285}, 2026.
+
+\bibitem{jiang2026procpilot}
+Zhonghao Jiang, Haoye Wang, Jiakun Liu, Meng Yan, David Lo, and Zhongxin Liu.
+\newblock Runtime intervention for reliable coding agents.
+\newblock {\em arXiv preprint arXiv:2612.32257 (Accepted at ICSE 2027)}, 2026.
+
+\bibitem{li2026retrace}
+Chenglin Li, Yisen Xu, Zehao Wang, Shin~Hwei Tan, and Tse-Hsun~(Peter) Chen.
+\newblock Independent patch verification for coding agents with a bidirectional
+  reconstruct-and-verify framework.
+\newblock {\em arXiv preprint arXiv:2608.08950}, 2026.
+
+\bibitem{lumer2026dontbreak}
+Elias Lumer, Faheem Nizar, Akshaya Jangiti, Kevin Frank, Anmol Gulati, Mandar
+  Phadate, and Vamse~Kumar Subbiah.
+\newblock Don't break the cache: An evaluation of prompt caching for
+  long-horizon agentic tasks.
+\newblock {\em arXiv preprint arXiv:2601.06007}, 2026.
+
+\bibitem{song2026capc}
+Yan Song.
+\newblock Cache-aware prompt compression: A two-tier cost model for {LLM} {API}
+  caching.
+\newblock {\em arXiv preprint arXiv:2607.15516}, 2026.
+
+\bibitem{noecho2026}
+{toddsky04-alt (NoEcho Research)}.
+\newblock {NoEcho}: Eliminating quadratic echo amplification and thrashing
+  loops in coding agents via append-only semantic deltas.
+\newblock \url{https://github.com/toddsky04-alt/noecho}, December 2026.
+
+\bibitem{woo2026sameerror}
+Sunghyeun Woo, Javier Conde, and Pedro Reviriego.
+\newblock Same error, different recovery: How delivery changes {LLM} agent
+  behavior.
+\newblock {\em arXiv preprint arXiv:2611.11581}, 2026.
+
+\bibitem{yang2024sweagent}
+John Yang, Carlos~E. Jimenez, Alexander Wettig, Kilian Lieret, Shunyu Yao,
+  Karthik Narasimhan, and Ofir Press.
+\newblock {SWE-agent}: Agent-computer interfaces enable automated software
+  engineering.
+\newblock In {\em Advances in Neural Information Processing Systems (NeurIPS)},
+  volume~37, pages 50528--50652, 2024.
+
+\bibitem{yao2023react}
+Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan,
+  and Yuan Cao.
+\newblock {ReAct}: Synergizing reasoning and acting in language models.
+\newblock In {\em International Conference on Learning Representations (ICLR)},
+  2023.
+
+\end{thebibliography}

@@ -1,0 +1,479 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.72in,columnsep=0.25in]{geometry}
+\usepackage{times}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit,backgrounds}
+\usepackage{balance}
+\usepackage{hyperref}
+
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\dbltopfraction}{0.92}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.75}
+\renewcommand{\dblfloatpagefraction}{0.75}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdftitle={AtomPatch: Atomic Transactional Code Patching with Pre-Commit AST and Cross-File Propagation Verification for AI Coding Agents},
+  pdfauthor={toddsky04-alt (AtomPatch Research)}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+
+\definecolor{apGreen}{HTML}{009E73}
+\definecolor{apBlue}{HTML}{0072B2}
+\definecolor{apOrange}{HTML}{D55E00}
+\definecolor{apSlate}{HTML}{334155}
+
+\title{\textbf{AtomPatch: Atomic Transactional Code Patching with Pre-Commit AST and Cross-File Propagation Verification for AI Coding Agents}}
+
+% Replace with your real name, affiliation, and email before arXiv submission
+\author{
+  \texttt{toddsky04-alt} \quad (AtomPatch Research)\thanks{Source code, zero-dependency binary, reproducible 4-study evaluation suite, and arXiv artifacts: \url{https://github.com/toddsky04-alt/atompatch}. Companion Paper \#1 (\textsc{NoEcho}): \url{https://github.com/toddsky04-alt/noecho}.}
+}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+While autonomous LLM coding agents increasingly perform multi-file software engineering, their file-mutation interfaces remain fundamentally fragile, non-atomic, and semantically blind. Strict string-replacement tools fail on minor whitespace, indentation, or line-offset drift; naive fuzzy matchers silently corrupt duplicate boilerplate blocks; and sequential file-by-file writes leave repositories in partially mutated, broken states whenever a mid-refactor edit introduces a syntax error or omits a cross-file caller update—precisely the dirty intermediate states from which recent studies show coding agents recover at only $11.9\%$--$23.9\%$ Recovery@1.
+
+We present \textsc{AtomPatch}, a zero-dependency \emph{atomic transactional code patching engine} operating at the Agent-Computer Interface (ACI) mutation layer. \textsc{AtomPatch} stages $1 \dots M$ file operations in an isolated in-memory shadow overlay and enforces three sub-millisecond pre-commit gates before touching a single byte on disk: (1) a \textbf{4-Tier Cascade Anchor-Aware Patch Resolver} combining exact matching, indentation-adapting normalization, a dual-gated $(\tau, \delta)$ bounded token-LCS fuzzy matcher requiring both similarity $\sigma(q, c^*) \ge \tau$ and uniqueness margin $\sigma(q, c^*) - \sigma(q, c_{(2)}) \ge \delta$, and structural symbol-scoped targeting; (2) a \textbf{Pre-Commit Syntax Integrity Gate} (Go \texttt{go/parser} AST, JSON, Python lexical/structural, and brace-language state machines); and (3) a \textbf{Cross-File Symbol \& Signature Dependency Propagation Gate} that intercepts broken renames, deletions, and parameter-arity mismatches across untouched workspace callers prior to commit. Across four reproducible empirical studies spanning 180 drift/adversarial-trap resolution tasks, 60 multi-file Go/Python/TypeScript refactor transactions, live \texttt{go test}/\texttt{pytest} latency benchmarks, and a 24-point $(\tau, \delta)$ Pareto sweep, \textsc{AtomPatch} raises valid drift recovery from \textbf{20.0\%} (strict replace) to \textbf{100.0\%} while cutting trap misapplication from \textbf{100.0\%} (naive fuzzy) to \textbf{0.0\%} (\textbf{100.0\% F1}), eliminates Corrupted Repository State Rate from \textbf{75.0\%} to \textbf{0.0\%} with \textbf{100.0\%} cross-file propagation F1 and \textbf{100.0\%} byte-exact rollback integrity at \textbf{0.196\,ms} mean overhead, intercepts faults \textbf{651$\times$--2,272$\times$ faster} than live test execution, and cuts expected two-tier cached LLM repair cost by \textbf{34.4\%--89.9\%} (\textbf{1.5$\times$--9.9$\times$}).
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Autonomous LLM coding agents interact with a software repository through two coupled channels at the Agent-Computer Interface (ACI)~\cite{yang2024sweagent,yao2023react}: an \emph{observation channel} (reading files, diffs, and test outputs) and a \emph{mutation channel} (applying code edits across one or more files). While companion research on the observation channel~\cite{noecho2026} eliminates quadratic diagnostic echo amplification and KV-cache invalidation, practical multi-turn engineering trajectories remain heavily bottlenecked by three compounding structural failures on the \emph{mutation channel}:
+
+\begin{enumerate}
+  \item \textbf{The Drift-vs.-Misapplication Dilemma.} Strict search-and-replace (\texttt{StrReplace}) and unified diff tools reject legitimate patches whenever an LLM emits spaces instead of tabs, supplies stale line numbers shifted by earlier edits, trails whitespace, or slightly paraphrases an adjacent comment line. Conversely, permissive fuzzy matchers that blindly select the highest-scoring region silently misapply patches onto duplicate boilerplate blocks or hallucinated spans~\cite{goel2026overedit}.
+  \item \textbf{Non-Atomic Multi-File Partial Corruption.} Realistic refactors modify $M \ge 2$ coupled files (e.g., an API definition, implementation, callers, and tests)~\cite{bairi2024codeplan}. Current agent toolkits apply edits sequentially to disk. When edit $k \in \{2,\dots,M\}$ fails due to match drift, syntax breakage, or an omitted caller update, files $1 \dots k-1$ remain mutated on disk. Recent empirical findings by Anh and Luong~\cite{anh2026pcrr} reveal that coding agents achieve only \textbf{11.9\%--23.9\% Recovery@1} when attempting to repair a partially regressed workspace state, triggering cascading multi-turn thrashing~\cite{he2026pivotopd,jiang2026procpilot}.
+  \item \textbf{Post-Commit Feedback Latency on Propagation Omissions.} Even when individual file edits are syntactically valid, renaming an exported symbol or adding a required function parameter without updating all cross-file call sites breaks the build. Discovering these \emph{propagation omissions} only after writing dirty files to disk and executing a full compiler or test suite wastes hundreds of milliseconds to tens of seconds of execution time plus expensive multi-turn LLM context~\cite{lumer2026dontbreak,song2026capc}.
+\end{enumerate}
+
+\paragraph{Key Insight.} Code editing by autonomous agents should be modeled as an \textbf{ACID write-ahead database transaction over a structural program graph}, not as a sequence of unchecked file writes. By staging all $M$ mutations in an isolated in-memory shadow overlay and evaluating match uniqueness, AST/lexical syntax integrity, and cross-file symbol/arity propagation \emph{before writing a single byte to disk}, an ACI mutation layer can convert cascading multi-turn dirty-state failures into sub-millisecond, zero-corruption pre-commit rejections accompanied by exact offending caller locations.
+
+\paragraph{Contributions.} This paper makes five contributions:
+\begin{itemize}
+  \item \textbf{Formal Theory (\S\ref{sec:theory}).} We prove three theorems: the \emph{Non-Atomic Multi-File Corruption Cascade} ($P_{\mathrm{corrupt}}(M,p) = 1-(1-p)^M$ vs.\ ACID $0$), \emph{Dual-Gate Soundness of Anchor-Aware Resolution} characterizing why both similarity floor $\tau$ and uniqueness margin $\delta$ are strictly necessary, and \emph{Pre-Commit Interception Cost \& Latency Dominance} under two-tier prompt-cached API pricing and dirty-state Recovery@1 dynamics.
+  \item \textbf{Zero-Dependency Transactional Architecture (\S\ref{sec:design}).} We design and implement \textsc{AtomPatch}, a pure-Go static binary (zero external dependencies) integrating a 4-tier cascade patch resolver (with automatic tab/space indentation adaptation and structural symbol targeting), multi-language pre-commit syntax gates, cross-file symbol/arity dependency propagation verification (Go \texttt{go/ast}, Python, TypeScript/JS, Rust), atomic temp-file commit with an out-of-repo undo journal, and a 6-tool stdio MCP JSON-RPC 2.0 server.
+  \item \textbf{Reproducible Four-Study Evaluation (\S\ref{sec:eval}).} We build a single-command benchmark harness (\texttt{cmd/atompatch-bench}) covering 180 drift and adversarial trap tasks, 60 live-disk multi-file Go/Python/TypeScript refactor transactions, live \texttt{go test}/\texttt{pytest} latency comparisons across three commercial API tiers, and a 240-task 5-stage ablation with a 24-point $(\tau, \delta)$ heatmap.
+  \item \textbf{Self-Feedback Defect Discovery (\S\ref{sec:eval-ablation}).} We document how Study 2 exposed a real syntax-gate bug in our initial Python verifier (type-annotation colons masking missing function-header colons, initially yielding 10/15 syntax interception and 8.3\% CRSR) and verified the depth-aware fix to 15/15 (0.0\% CRSR).
+  \item \textbf{Open Reproducible Artifacts (Appendix~\ref{app:repro}).} All source code, MCP configs, benchmark scripts, figures, and arXiv bundle are released under the MIT license.
+\end{itemize}
+
+% ============================================================================
+\section{Theoretical Analysis}
+\label{sec:theory}
+
+Consider a multi-file refactoring intent $\mathcal{T} = (o_1, o_2, \dots, o_M)$ targeting $M \ge 1$ workspace files under repository state $W_0$. Each operation $o_i$ may incur a resolution, syntax, or propagation fault independently with probability $p \in (0,1)$.
+
+\subsection{Non-Atomic Multi-File Corruption Cascade}
+
+\begin{theorem}[Non-Atomic Multi-File Corruption Cascade]
+\label{thm:cascade}
+Suppose a non-atomic sequential patcher executes $(o_1, \dots, o_M)$ directly against disk without pre-commit syntax or propagation verification. Let $W_{\mathrm{dirty}}$ denote the event that the transaction terminates with at least one mutated file on disk while the repository violates syntax or cross-file semantic consistency.
+\begin{enumerate}
+  \item If a fault in any operation $o_i$ is undetected pre-commit (as in standard syntax/propagation-blind editors), the probability of leaving a corrupted repository state on disk grows geometrically with $M$:
+  \begin{equation}
+    P_{\mathrm{corrupt}}^{\mathrm{seq}}(M, p) = 1 - (1 - p)^M.
+    \label{eq:crsr}
+  \end{equation}
+  \item Even if resolution faults halt sequential execution at the first failing operation $o_k$, the probability of leaving a \emph{partially applied prefix} ($o_1, \dots, o_{k-1}$ written to disk) is:
+  \begin{equation}
+    P_{\mathrm{partial}}^{\mathrm{seq}}(M, p) = (1-p)\bigl(1 - (1-p)^{M-1}\bigr).
+  \end{equation}
+  \item Under write-ahead shadow staging with pre-commit verification gates $G_1, G_2, G_3$ and atomic commit/rollback, any fault caught by $G_1 \cup G_2 \cup G_3$ aborts prior to disk I/O, yielding:
+  \begin{equation}
+    P_{\mathrm{corrupt}}^{\mathrm{ACID}}(M, p) = 0 \quad \text{and} \quad P_{\mathrm{partial}}^{\mathrm{ACID}}(M, p) = 0.
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) The repository remains uncorrupted if and only if all $M$ operations are fault-free, occurring with probability $(1-p)^M$; the complement yields~\eqref{eq:crsr}. For $M=5$ files and per-edit fault rate $p=0.15$, $P_{\mathrm{corrupt}}^{\mathrm{seq}} = 1 - 0.85^5 = 55.6\%$. (2) A partial prefix occurs when $o_1$ succeeds (prob.\ $1-p$) and at least one subsequent operation $o_2,\dots,o_M$ fails (prob.\ $1 - (1-p)^{M-1}$). (3) In \textsc{AtomPatch}, all edits mutate an in-memory copy $\widetilde{W} \leftarrow \mathrm{Shadow}(W_0)$; disk writes execute only after $G_1(\widetilde{W}) \land G_2(\widetilde{W}) \land G_3(W_0, \widetilde{W}) = \mathrm{true}$, and any mid-commit I/O error triggers immediate pre-image restoration from the snapshot vector.
+\end{proof}
+
+\subsection{Dual-Gate Soundness of Anchor-Aware Resolution}
+
+Let a file $F$ be partitioned into candidate line spans $\mathcal{C}(F)$, and let $\sigma(q, c) \in [0, 1]$ denote a bounded token-and-line similarity score between query block $q$ and candidate $c$. After non-maximum suppression over overlapping spans, let $c^* = \arg\max_{c \in \mathcal{C}_{\mathrm{nms}}} \sigma(q, c)$ be the highest-scoring candidate and $c_{(2)} = \arg\max_{c \in \mathcal{C}_{\mathrm{nms}} \setminus \{c^*\}} \sigma(q, c)$ be the best non-overlapping runner-up (with $\sigma(q, c_{(2)}) = 0$ if $|\mathcal{C}_{\mathrm{nms}}| = 1$). \textsc{AtomPatch} Tier 3 accepts $c^*$ if and only if the \textbf{Dual Safety Gate} holds:
+\begin{equation}
+\begin{aligned}
+  \mathrm{Accept}(q, c^*) \iff &\bigl(\sigma(q, c^*) \ge \tau\bigr) \\
+  &\land \bigl(\sigma(q, c^*) - \sigma(q, c_{(2)}) \ge \delta\bigr).
+\end{aligned}
+\label{eq:dualgate}
+\end{equation}
+
+\begin{theorem}[Dual-Gate Uniqueness \& Hallucination Soundness]
+\label{thm:dualgate}
+Under rule~\eqref{eq:dualgate} with $\tau \in (0,1]$ and $\delta > 0$:
+\begin{enumerate}
+  \item \textbf{Zero Misapplication on $\delta$-Indistinguishable Duplicates:} If a file contains $k \ge 2$ non-overlapping blocks $b_1, \dots, b_k$ whose query similarities satisfy $|\sigma(q, b_i) - \sigma(q, b_j)| < \delta$ (which includes all exact duplicate blocks, $|\Delta\sigma| = 0$, and near-duplicate handlers differing by minor tokens), then $\mathrm{Accept}(q, c^*) = \mathrm{false}$ unconditionally.
+  \item \textbf{Zero Misapplication on Hallucinated Sub-$\tau$ Spans:} Any hallucinated query $q$ whose true maximum similarity to every span in $F$ satisfies $\max_c \sigma(q, c) < \tau$ is rejected unconditionally, regardless of $\delta$.
+  \item \textbf{Necessity of Both Parameters:} Setting $\delta = 0$ admits $100\%$ misapplication on symmetric duplicates whenever $\sigma(q, b_1) \ge \tau$; setting $\tau$ too low admits false application on unique but semantically unrelated hallucinated blocks whenever $\sigma(q, c^*) - \sigma(q, c_{(2)}) \ge \delta$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Let $b_1$ achieve the maximum score among the $k \ge 2$ non-overlapping blocks and $b_2$ achieve the second highest. Then $\sigma(q, c^*) = \sigma(q, b_1)$ and $\sigma(q, c_{(2)}) \ge \sigma(q, b_2)$, so the realized margin satisfies $\sigma(q, c^*) - \sigma(q, c_{(2)}) \le \sigma(q, b_1) - \sigma(q, b_2) < \delta$, falsifying the second conjunct of~\eqref{eq:dualgate}. (2) Immediately falsifies the first conjunct $\sigma(q, c^*) \ge \tau$. (3) When $\delta = 0$, $\sigma(q, c^*) - \sigma(q, c_{(2)}) \ge 0$ holds tautologically, reducing~\eqref{eq:dualgate} to naive max-similarity matching. Conversely, in a file with a single matching region ($c_{(2)} = 0$), margin equals $\sigma(q, c^*)$, so any $\tau \le \sigma(q, c^*)$ falsely accepts a hallucinated query.
+\end{proof}
+
+\subsection{Pre-Commit Interception Cost \& Latency Dominance}
+
+Suppose a faulty refactor occurs at turn $t$ when the active cached prompt prefix has length $L$ tokens under a two-tier commercial API billing model~\cite{lumer2026dontbreak,song2026capc} (base input price $p_{\mathrm{in}}$, cache write multiplier $w_c$, cache read multiplier $r_c$, output price $p_{\mathrm{out}}$). Let $L_{\mathrm{gate}}$ be \textsc{AtomPatch}'s pre-commit verification latency and $L_{\mathrm{exec}}$ be post-commit test/compiler execution latency.
+
+\begin{theorem}[Pre-Commit Interception Dominance]
+\label{thm:cost}
+Suppose a non-atomic post-commit fault leaves the workspace in a dirty state from which the agent achieves per-turn Recovery@1 probability $\rho \in (0,1]$ (empirically $\rho \in [0.119, 0.239]$~\cite{anh2026pcrr}), consuming $d_{\mathrm{dirty}}$ input tokens (tracebacks + file re-reads) and $a_{\mathrm{dirty}}$ output tokens per recovery turn. By contrast, pre-commit interception preserves a clean workspace ($0$ files mutated) and returns a compact structured diagnostic of $d_{\mathrm{ap}} \ll d_{\mathrm{dirty}}$ tokens pinpointing exact offending locations, enabling 1-turn corrective retry ($a_{\mathrm{ap}}$ output tokens). Then:
+\begin{align}
+  \mathbb{E}[\Delta \mathrm{Latency}] &= \frac{1}{\rho}\bigl(L_{\mathrm{exec}} + L_{\mathrm{LLM}}\bigr) - \bigl(L_{\mathrm{gate}} + L_{\mathrm{LLM}}\bigr), \label{eq:lat}\\
+  \mathbb{E}[\mathrm{Cost}_{\mathrm{non\text{-}atomic}}] &\ge \frac{1}{\rho}\Bigl(p_{\mathrm{in}} r_c L + p_{\mathrm{in}} w_c d_{\mathrm{dirty}} + p_{\mathrm{out}} a_{\mathrm{dirty}}\Bigr), \label{eq:cost-dirty}\\
+  \mathrm{Cost}_{\mathrm{ACID}} &= p_{\mathrm{in}} r_c L + p_{\mathrm{in}} w_c d_{\mathrm{ap}} + p_{\mathrm{out}} a_{\mathrm{ap}}. \label{eq:cost-ap}
+\end{align}
+Because $L_{\mathrm{gate}} \ll L_{\mathrm{exec}}$ ($<0.3$\,ms vs.\ $80$--$240$\,ms) and $\rho < 1$, pre-commit interception strictly dominates post-commit repair in both wall time and two-tier cached API cost by a factor exceeding $1/\rho$.
+\end{theorem}
+
+\begin{proof}
+Modeling recovery from a dirty intermediate state as geometric trials with success probability $\rho$ gives expected recovery turns $\mathbb{E}[R] = 1/\rho$. Each turn incurs at least cached read cost $p_{\mathrm{in}} r_c L$ (strictly growing as $L$ accumulates $(k-1)(d_{\mathrm{dirty}}+a_{\mathrm{dirty}})$ on turn $k$), new write cost $p_{\mathrm{in}} w_c d_{\mathrm{dirty}}$, and output generation $p_{\mathrm{out}} a_{\mathrm{dirty}}$, yielding lower bound~\eqref{eq:cost-dirty}. Since $d_{\mathrm{ap}} < d_{\mathrm{dirty}}$, $a_{\mathrm{ap}} \le a_{\mathrm{dirty}}$, and $1/\rho \ge 1$, the ratio $\mathbb{E}[\mathrm{Cost}_{\mathrm{non\text{-}atomic}}] / \mathrm{Cost}_{\mathrm{ACID}} > 1/\rho$.
+\end{proof}
+
+% ============================================================================
+\section{System Design of AtomPatch}
+\label{sec:design}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.50cm and 0.58cm,
+  box/.style={rectangle, rounded corners=3pt, draw=apSlate, thick, fill=gray!6, align=center, font=\scriptsize\sffamily, minimum height=0.84cm, inner sep=4pt},
+  gate/.style={box, draw=apGreen, fill=apGreen!10, font=\scriptsize\sffamily\bfseries},
+  abort/.style={box, draw=apOrange, fill=apOrange!10},
+  store/.style={cylinder, shape border rotate=90, aspect=0.25, draw=apBlue, thick, fill=apBlue!10, align=center, font=\scriptsize\sffamily, minimum height=0.95cm, minimum width=1.65cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=apSlate}
+]
+  \node[box, fill=apBlue!8] (agent) {\textbf{AI Coding Agent}\\CLI / MCP\\(\texttt{tx\_multi\_edit})};
+  \node[box, right=of agent] (shadow) {\textbf{ShadowFS Staging}\\1..$M$ Ops in RAM\\0 Disk Writes};
+  \node[gate, right=of shadow] (g1) {\textbf{Gate 1: 4-Tier Resolver}\\Exact / Indent /\\$(\tau,\delta)$-LCS / Symbol};
+  \node[gate, right=of g1] (g2) {\textbf{Gate 2: Syntax Gate}\\Go AST / JSON /\\Py / TS / Rust};
+  \node[gate, right=of g2] (g3) {\textbf{Gate 3: Propagation}\\Cross-File Symbol\\\& Arity Graph};
+
+  \node[abort, below=0.95cm of g1] (diag) {\textbf{Zero-Corruption Abort}\\Top-2 Candidate Spans /\\Exact \texttt{file:line} Callers};
+  \node[box, fill=apGreen!16, draw=apGreen, below=0.95cm of g3] (commit) {\textbf{Atomic Commit}\\Temp + Rename\\(All-or-Nothing)};
+  \node[store, left=of commit] (journal) {\textbf{Undo Journal}\\\texttt{\textasciitilde/.cache/atompatch}\\SHA-256 Pre-Images};
+
+  \draw[arr] (agent) -- (shadow);
+  \draw[arr] (shadow) -- (g1);
+  \draw[arr] (g1) -- (g2);
+  \draw[arr] (g2) -- (g3);
+  \draw[arr] (g3) -- node[right, font=\tiny\sffamily\bfseries, color=apGreen] {ALL PASS} (commit);
+
+  \draw[arr, draw=apOrange, dashed] (g1.south) -- (diag.north);
+  \draw[arr, draw=apOrange, dashed] (g2.south) -- ++(0,-0.32) -| (diag.north east);
+  \draw[arr, draw=apOrange, dashed] ([xshift=-0.35cm]g3.south) -- ++(0,-0.20) -| ([xshift=-0.12cm]diag.north east);
+  \draw[arr, draw=apOrange] (diag.west) -| node[pos=0.25, below, font=\tiny\sffamily, color=apOrange] {0 Bytes Mutated on Disk} (agent.south);
+
+  \draw[arr] (commit) -- (journal);
+  \draw[arr] (journal.south) -- ++(0,-0.22) -| node[pos=0.25, below, font=\tiny\sffamily, color=apBlue] {Instant \texttt{atompatch undo} Rollback} (commit.south);
+\end{tikzpicture}
+\caption{\textbf{Architecture of \textsc{AtomPatch}.} All $1 \dots M$ file edits execute inside an in-memory shadow overlay (\texttt{ShadowFS}) and must clear three sub-millisecond pre-commit gates—4-Tier Anchor Resolution, Syntax Integrity, and Cross-File Symbol/Arity Propagation—before atomic disk commit. Any failure aborts with zero disk mutation and emits structured recovery diagnostics.}
+\label{fig:arch}
+\end{figure*}
+
+\textsc{AtomPatch} is implemented as a standalone, zero-dependency Go 1.24 binary with atomic local journal persistence under \texttt{\textasciitilde/.cache/atompatch} (never dirtying the target Git repository). Figure~\ref{fig:arch} illustrates the three-gate pipeline, and Algorithm~\ref{alg:tx} formalizes the write-ahead shadow transaction engine.
+
+\subsection{Gate 1: 4-Tier Cascade Anchor-Aware Resolver}
+
+Each edit operation passes through four progressively resilient resolution tiers, stopping at the first decisive outcome (accept or ambiguity abort):
+\begin{enumerate}
+  \item \textbf{Tier 1 (Exact Match with Uniqueness Guard):} Matches literal text within optional hint lines $[l_s, l_e]$ (falling back to global file scan if line numbers drifted). Rejects multiplicity $>1$ unless \texttt{allow\_multiple} is set, returning all candidate line ranges.
+  \item \textbf{Tier 2 (Indentation-Adapting Normalization):} Strips leading and trailing whitespace line-by-line to recover tab-vs.-space and trailing-whitespace drift. Enforces strict uniqueness ($=1$ match) and automatically re-indents the replacement block to match the target file's tab/space prefix delta.
+  \item \textbf{Tier 3 (Dual-Gated Token-Anchored LCS Fuzzy Matcher):} Slides windows of length $L \in [\max(1, m-1), m+1]$ across the file, computing composite similarity $\sigma(q, c) = 0.55\,\mathrm{LCS}_{\mathrm{line}}(q,c) + 0.45\,\mathrm{Dice}_{\mathrm{tok}}(q,c)$, applies non-maximum suppression over overlapping windows to isolate distinct competitors $c^*$ and $c_{(2)}$, and enforces~\eqref{eq:dualgate} with default $(\tau=0.86, \delta=0.08)$. Rejected patches return top-3 candidate line ranges, scores, and previews.
+  \item \textbf{Tier 4 (Symbol-Scoped Structural Targeting):} When \texttt{target\_symbol} is provided (e.g., \texttt{Engine.Apply} or \texttt{compute\_tax}), \textsc{AtomPatch} extracts exact structural spans via Go \texttt{go/ast} or Python/TS/JS/Rust declaration parsers and scopes edits strictly inside that symbol—providing complete invariance to arbitrary line-number drift and file-wide boilerplate duplication.
+\end{enumerate}
+
+\begin{algorithm}[t]
+\caption{Write-Ahead Shadow Patch Transaction (ACID 3-Gate)}
+\label{alg:tx}
+\begin{algorithmic}[1]
+\REQUIRE Operations $\mathcal{T} = (o_1, \dots, o_M)$, workspace root $W$, options $\theta$
+\STATE Initialize shadow maps $B \leftarrow \emptyset$ (pre-images), $\widetilde{W} \leftarrow \emptyset$
+\FOR{$i = 1$ to $M$}
+  \STATE Load file $o_i.\mathrm{file}$ into $B$ and $\widetilde{W}$ on first touch
+  \STATE $r_i \leftarrow \mathrm{Resolve4Tier}(\widetilde{W}[o_i.\mathrm{file}], o_i, \tau, \delta)$ \COMMENT{Gate 1}
+  \IF{$\neg r_i.\mathrm{applied}$}
+    \STATE \textbf{return} \texttt{ABORTED\_MATCH} + $r_i.\mathrm{candidates}$ \COMMENT{0 bytes written}
+  \ENDIF
+  \STATE $\widetilde{W}[o_i.\mathrm{file}] \leftarrow r_i.\mathrm{updated}$
+\ENDFOR
+\FORALL{$f \in \mathrm{Keys}(\widetilde{W})$}
+  \STATE $E_{\mathrm{syn}} \leftarrow \mathrm{SyntaxCheck}(f, \widetilde{W}[f])$ \COMMENT{Gate 2}
+  \IF{$E_{\mathrm{syn}} \neq \emptyset$}
+    \STATE \textbf{return} \texttt{ABORTED\_SYNTAX} + $E_{\mathrm{syn}}$ \COMMENT{0 bytes written}
+  \ENDIF
+\ENDFOR
+\STATE $E_{\mathrm{prop}} \leftarrow \mathrm{CheckCrossFileProp}(W, B, \widetilde{W})$ \COMMENT{Gate 3}
+\IF{$E_{\mathrm{prop}} \neq \emptyset$}
+  \STATE \textbf{return} \texttt{ABORTED\_PROPAGATION} + $E_{\mathrm{prop}}$ \COMMENT{0 bytes written}
+\ENDIF
+\STATE Record SHA-256 pre-images $B$ to undo journal; atomically commit $\widetilde{W}$ via temp+rename (roll back on any I/O error)
+\STATE \textbf{return} \texttt{COMMITTED} + \texttt{tx\_id}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Gate 2: Pre-Commit Syntax Integrity}
+
+Before any file reaches disk, Gate 2 validates every staged file according to its language: native \texttt{go/parser.ParseFile} AST parsing for Go; \texttt{encoding/json} validation with line/column offset mapping for JSON; a zero-dependency lexical, delimiter, mixed-indent, and depth-aware block-header verifier for Python (plus optional \texttt{python3} \texttt{ast.parse} hook); and a full lexical state machine for TypeScript, JavaScript, Rust (handling lifetimes \texttt{'a}, raw strings \texttt{r\#\char`\"...\char`\"\#}, and nested block comments), C/C++, and Java.
+
+\subsection{Gate 3: Cross-File Symbol \& Arity Propagation}
+
+Gate 3 compares structural symbol tables extracted from $B$ (pre-edit) against $\widetilde{W}$ (post-edit shadow) across all touched files. If no exported/shared symbol was deleted, renamed, or tightened in parameter arity, Gate 3 exits in $<0.05$\,ms. Otherwise, it scans peer source files across the workspace (substituting $\widetilde{W}[p]$ for co-edited files in the same transaction!) to detect two propagation omissions:
+\begin{itemize}
+  \item \textbf{\texttt{DANGLING\_REFERENCE}:} A deleted or renamed function, method, class, or type is still called, imported, or referenced in an untouched peer file.
+  \item \textbf{\texttt{ARITY\_MISMATCH}:} A function/method whose parameter range $(a_{\min}, a_{\max})$ changed (accounting for Go variadics \texttt{...T}, Python \texttt{self}/\texttt{cls}/defaults/\texttt{*args}, TypeScript optional/rest params, and Rust \texttt{\&self}) is still invoked with an incompatible argument count in an untouched caller.
+\end{itemize}
+For Go files, Gate 3 inspects the full \texttt{go/ast} call graph with package-import awareness; for Python, TypeScript/JS, and Rust, it strips comments and strings while preserving exact 1-indexed line numbers before parsing balanced top-level argument lists. Crucially, if the agent bundles both definition and caller updates into one atomic \texttt{tx\_multi\_edit}, Gate 3 verifies callers against $\widetilde{W}$ and commits cleanly!
+
+\subsection{Atomic Commit, Persistent Undo Journal, and MCP}
+
+Committed transactions are written via same-directory temporary files followed by atomic rename (with immediate inverse restoration if any I/O fault occurs midway) and logged with SHA-256 pre-images in \texttt{\textasciitilde/.cache/atompatch}. Any committed transaction can be reverted byte-for-byte in $<1$\,ms via \texttt{atompatch undo [<tx-id>]}. \textsc{AtomPatch} ships a zero-dependency stdio JSON-RPC 2.0 MCP server (\texttt{atompatch mcp}) exposing six tools—\texttt{tx\_edit}, \texttt{tx\_symbol\_edit}, \texttt{tx\_multi\_edit}, \texttt{tx\_verify}, \texttt{tx\_undo}, and \texttt{tx\_status}—plus \texttt{atompatch init --write} for one-command setup.
+
+% ============================================================================
+\section{Experimental Evaluation}
+\label{sec:eval}
+
+We evaluate \textsc{AtomPatch} via a deterministic single-command benchmark suite (\texttt{go run ./cmd/atompatch-bench --out eval/results}) addressing four research questions:
+\begin{itemize}
+  \item \textbf{RQ1 (Drift Recovery vs.\ Trap Safety):} How does \textsc{AtomPatch}'s 4-tier dual-gated resolver compare against strict string replacement and naive fuzzy matching across 180 drift and adversarial safety-trap mutations?
+  \item \textbf{RQ2 (Atomic Multi-File Integrity \& Propagation):} Does write-ahead 3-gate staging eliminate partial-state repository corruption (CRSR) and accurately catch cross-file renames, arity mismatches, and syntax corruptions across Go, Python, and TypeScript?
+  \item \textbf{RQ3 (Live Latency Speedup \& Repair Economics):} How much faster is pre-commit verification than live \texttt{go test}/\texttt{pytest} execution, and what two-tier cached LLM repair cost is saved across commercial API tiers?
+  \item \textbf{RQ4 (Component Ablation \& Dual-Gate Sensitivity):} How much does each tier/gate contribute across all 240 tasks, and how sensitive is safety/recovery to $(\tau, \delta)$?
+\end{itemize}
+
+All experiments ran on Linux x86\_64 (Go 1.24.3, Python 3.12 / \texttt{pytest}).
+
+\subsection{RQ1: Patch Resolution \& Ambiguity Safety (180 Tasks)}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_resolution.pdf}
+  \caption{\textbf{Study 1 --- Empirical Verification of Theorem~\ref{thm:dualgate} across 180 Mutations (125 Valid Drift + 55 Adversarial Safety Traps).} (a) \texttt{Strict StrReplace} fails completely (0\%) on all four drift classes; \texttt{Naive Fuzzy ($\delta=0$)} recovers 100\% of drifted edits but suffers \textbf{100\% misapplication} (0\% safety) across all three adversarial trap classes. (b) \textsc{AtomPatch}'s dual-gated $(\tau=0.86, \delta=0.08)$ cascade achieves \textbf{100.0\% valid recovery} and \textbf{100.0\% trap safety} (\textbf{100.0\% F1}).}
+  \label{fig:resolution}
+\end{figure*}
+
+Study 1 evaluates 180 Go and Python patching tasks partitioned into five valid mutation classes (25 tasks each = 125 valid: exact control, stale line-number offset, tab/space indent drift, trailing-whitespace drift, minor context/comment drift) and three adversarial safety-trap classes (55 traps where ground truth is \emph{reject}: 25 symmetric duplicate-block traps, 15 asymmetric near-duplicate traps differing by $\Delta\sigma \approx 0.045 < \delta$, and 15 hallucinated non-existent code traps with $\sigma \approx 0.75 < \tau$). Table~\ref{tab:study1} and Figure~\ref{fig:resolution} report the results.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Study 1: Patch Resolution vs.\ Adversarial Trap Safety (125 Valid + 55 Traps = 180 Tasks).}}
+\label{tab:study1}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{l r r r r r}
+\toprule
+Resolver & Rec.\ (125) & Misapp.\ (55) & Prec. & F1 & Lat.\ ($\mu$s) \\
+\midrule
+Strict StrReplace       & 20.0\% (25)  & 0.0\% (0)     & 100.0\% & 33.3\% & 3.7 \\
+Naive Fuzzy ($\delta=0$)& 100.0\% (125)& \textbf{100.0\%} (55) & 69.4\% & 82.0\% & 888.8 \\
+\textbf{AtomPatch 4-Tier} & \textbf{100.0\%} (125) & \textbf{0.0\%} (0) & \textbf{100.0\%} & \textbf{100.0\%} & 846.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\texttt{Strict StrReplace} succeeds on 100\% of exact controls (25/25) but fails 0/100 across all four realistic drift classes (20.0\% recall, 33.3\% F1). \texttt{Naive Fuzzy} ($\tau=0.75, \delta=0$) recovers all 125 valid drifts, yet silently corrupts \textbf{55/55 (100.0\%)} adversarial traps (69.4\% precision, 82.0\% F1). Enforcing Theorem~\ref{thm:dualgate} at $(\tau=0.86, \delta=0.08)$ achieves \textbf{125/125 (100.0\%) recovery} and \textbf{0/55 (0.0\%) misapplication} (\textbf{100.0\% F1}) at $0.85$\,ms mean resolution latency.
+
+\subsection{RQ2: Multi-File Atomic Refactoring \& Propagation (60 Transactions)}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_atomic_propagation.pdf}
+  \caption{\textbf{Study 2 --- Multi-File Atomic Integrity across 60 Go, Python, and TypeScript Transactions.} (a) Sequential file-by-file patching leaves \textbf{75.0\% (45/60)} of repositories corrupted on disk, whereas \textsc{AtomPatch} achieves \textbf{0.0\% CRSR}, \textbf{100.0\% propagation F1}, \textbf{100.0\% syntax interception}, and \textbf{100.0\% SHA-256 rollback integrity}. (b) Full 3-gate verification completes in \textbf{0.158--0.246\,ms} across all three languages.}
+  \label{fig:atomic}
+\end{figure*}
+
+Study 2 executes 60 live-disk multi-file transactions (20 Go, 20 Python, 20 TypeScript; 3 files per repository) across four classes of 15 transactions each: (A) clean atomic co-edits updating both definitions and callers, (B) broken rename/delete propagation omissions, (C) signature-arity mismatch propagation omissions, and (D) mid-transaction syntax corruptions where file \#1 is edited cleanly and file \#2 introduces a syntax error. Table~\ref{tab:study2} and Figure~\ref{fig:atomic} compare sequential non-atomic patching against \textsc{AtomPatch}.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Study 2: Multi-File Atomic Refactoring \& Cross-File Propagation Verification (60 Live-Disk Transactions: 20 Go, 20 Python, 20 TypeScript).} Pre- and post-transaction directory SHA-256 digests verify 0-byte disk corruption on aborts and byte-exact undo on commits.}
+\label{tab:study2}
+\scriptsize
+\setlength{\tabcolsep}{4.6pt}
+\begin{tabular}{l c c r r r r r}
+\toprule
+Execution Engine & Clean Commit & Faults Blocked & CRSR ($\downarrow$) & Prop.\ F1 ($\uparrow$) & Syntax Caught & Rollback Integrity & Mean Overhead \\
+\midrule
+Sequential Non-Atomic & 15 / 15 & 0 / 45 & 75.0\% (45/60) & 0.0\% & 0 / 15 & 0.0\% & 0.04\,ms \\
+\textbf{AtomPatch ACID (3-Gate)} & \textbf{15 / 15} & \textbf{45 / 45} & \textbf{0.0\%} (0/60) & \textbf{100.0\%} & \textbf{15 / 15} & \textbf{100.0\%} (15/15) & \textbf{0.196\,ms} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Validating Theorem~\ref{thm:cascade}, sequential execution leaves \textbf{45/60 (75.0\%)} repositories in a broken or partially mutated state on disk. \textsc{AtomPatch} commits all 15 valid co-edits with zero false positives, blocks all 45 faulty transactions prior to disk I/O (\textbf{0.0\% CRSR}, verified via SHA-256 directory hashes), achieves \textbf{100.0\% cross-file propagation F1} (30 TP, 0 FP, 0 FN) and \textbf{100.0\% syntax interception} (15/15), and passes \textbf{15/15 (100.0\%)} SHA-256 byte-exact rollback checks. Mean end-to-end overhead across all three gates is \textbf{196.2\,$\mu$s} ($25.1\,\mu\text{s}$ resolution, $25.0\,\mu\text{s}$ syntax, $77.3\,\mu\text{s}$ cross-file propagation: $0.246$\,ms Go, $0.158$\,ms Python, $0.185$\,ms TypeScript).
+
+\subsection{RQ3: Live Pre-Commit Speedup \& Cached Repair Cost}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_interception_cost.pdf}
+  \caption{\textbf{Study 3 --- Empirical Verification of Theorem~\ref{thm:cost} (Live Pre-Commit Speedup \& Two-Tier Cached Repair Economics).} (a) \textsc{AtomPatch} intercepts syntax and cross-file arity faults \textbf{651$\times$--2,272$\times$ faster} than live \texttt{go test} and \texttt{pytest} subprocesses ($0.036$--$0.137$\,ms vs.\ $82$--$228$\,ms). (b) Across Anthropic, OpenAI, and Gemini two-tier cached pricing (32k prefix), preventing dirty-state recovery cascades ($\rho=0.20$~\cite{anh2026pcrr}) lowers expected repair cost by \textbf{7.0$\times$--9.9$\times$} (\textbf{-85.8\% to -89.9\%}).}
+  \label{fig:cost}
+\end{figure*}
+
+Study 3 benchmarks actual subprocess executions of \texttt{go test -count=1 ./...} and \texttt{pytest -q} (5 trials each) against \textsc{AtomPatch}'s pre-commit gates on identical broken-arity and broken-syntax faults, and evaluates Theorem~\ref{thm:cost} under commercial two-tier cached API pricing (32k-token active prefix, comparing Anh \& Luong's empirical dirty-state Recovery@1 $\rho=0.20$~\cite{anh2026pcrr} plus optimistic $\rho \in \{0.50, 0.80\}$). Tables~\ref{tab:live}--\ref{tab:cost} and Figure~\ref{fig:cost} show \textbf{651$\times$--2,272$\times$} fault-detection speedup ($0.036$--$0.137$\,ms vs.\ $81.8$--$228.3$\,ms) and \textbf{34.4\%--89.9\%} (\textbf{1.5$\times$--9.9$\times$}) lower expected repair cost across all three providers.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Study 3A: Live Pre-Commit Gate vs.\ Actual Test Execution Latency (5 Trials Each).}}
+\label{tab:live}
+\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{l r r r}
+\toprule
+Live Fault Scenario & AtomPatch Gate & Live Test Exec & Speedup \\
+\midrule
+Go Arity Mismatch vs.\ \texttt{go test} & \textbf{0.137\,ms} & 89.19\,ms & \textbf{651.0$\times$} \\
+Go Syntax Fault vs.\ \texttt{go test}   & \textbf{0.036\,ms} & 81.80\,ms & \textbf{2,272.2$\times$} \\
+Python Arity vs.\ \texttt{pytest}       & \textbf{0.105\,ms} & 228.30\,ms & \textbf{2,174.3$\times$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Study 3B: Expected Two-Tier Cached Repair Cost (32k Prefix) vs.\ Dirty-State Recovery@1 ($\rho$).}}
+\label{tab:cost}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{l c r r r r}
+\toprule
+Provider Tier & $\rho$ & Non-Atomic & AtomPatch & Saved & Ratio \\
+\midrule
+\multirow{3}{*}{Anthropic (\$3 / 0.1$\times$)}
+  & 0.20 & \$0.1550 & \textbf{\$0.0157} & \textbf{89.9\%} & \textbf{9.9$\times$} \\
+  & 0.50 & \$0.0587 & \textbf{\$0.0157} & \textbf{73.3\%} & \textbf{3.8$\times$} \\
+  & 0.80 & \$0.0363 & \textbf{\$0.0157} & \textbf{56.8\%} & \textbf{2.3$\times$} \\
+\midrule
+\multirow{2}{*}{OpenAI (\$2.5 / 0.5$\times$)}
+  & 0.20 & \$0.3100 & \textbf{\$0.0440} & \textbf{85.8\%} & \textbf{7.0$\times$} \\
+  & 0.50 & \$0.1102 & \textbf{\$0.0440} & \textbf{60.0\%} & \textbf{2.5$\times$} \\
+\midrule
+\multirow{2}{*}{Gemini (\$1.25 / 0.25$\times$)}
+  & 0.20 & \$0.0935 & \textbf{\$0.0120} & \textbf{87.1\%} & \textbf{7.8$\times$} \\
+  & 0.50 & \$0.0340 & \textbf{\$0.0120} & \textbf{64.6\%} & \textbf{2.8$\times$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RQ4: 5-Stage Ablation, \texorpdfstring{$(\tau, \delta)$}{(tau, delta)} Heatmap, \& Self-Feedback}
+\label{sec:eval-ablation}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_pareto_ablation.pdf}
+  \caption{\textbf{Study 4 --- 5-Stage Component Ablation (n=240) and Dual-Gate $(\tau, \delta)$ F1 Heatmap.} (a) Every architectural stage yields a large, additive jump in Overall Safe-Execution Score ($39.6\% \to 70.8\% \to 81.2\% \to 87.5\% \to 100.0\%$). (b) The 24-point heatmap empirically proves Theorem~\ref{thm:dualgate}: setting $\delta=0$ collapses F1 to $81.3$--$86.2\%$ (duplicate traps), lowering $\tau=0.72$ collapses F1 to $94.3\%$ (hallucination traps), and tightening $\tau=0.94$ sacrifices recall ($95.0\%$), whereas the default $(\tau=0.86, \delta=0.08)$ sits squarely at the center of the $100.0\%$ F1 plateau.}
+  \label{fig:pareto}
+\end{figure*}
+
+Table~\ref{tab:ablation} and Figure~\ref{fig:pareto}(a) report cumulative 5-stage ablation across all 240 tasks (180 Study 1 + 60 Study 2). Exact matching alone achieves only \textbf{39.6\%} overall safe execution. Adding Tier-2 indentation normalization lifts safe execution by $+31.2$\,pp (\textbf{70.8\%}); adding Tier-3 dual-gated fuzzy matching lifts it by $+10.4$\,pp (\textbf{81.2\%}); adding Gate 2 pre-commit syntax verification lifts it by $+6.3$\,pp (\textbf{87.5\%}); and adding Gate 3 cross-file symbol/arity propagation lifts it by $+12.5$\,pp to \textbf{100.0\%}.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Study 4A: 5-Stage Cumulative Component Ablation across All 240 Tasks.}}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{l r r r r}
+\toprule
+Pipeline Stage & S1 Valid & S1 Traps & S2 Multi & Overall (240) \\
+\midrule
+1. Exact Only              & 20.0\%  & 100.0\% & 25.0\%  & 39.6\% \\
+2. +IndentNorm (Tier 2)    & 80.0\%  & 100.0\% & 25.0\%  & 70.8\% \\
+3. +FuzzyMargin (Tier 3)   & 100.0\% & 100.0\% & 25.0\%  & 81.2\% \\
+4. +SyntaxGate (Gate 2)    & 100.0\% & 100.0\% & 50.0\%  & 87.5\% \\
+5. \textbf{+PropGate (Full)} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:pareto}(b) sweeps 24 combinations of $\tau \in [0.72, 0.94]$ and $\delta \in [0.00, 0.12]$, directly visualizing Theorem~\ref{thm:dualgate}: $\delta = 0$ causes $72.7\%$--$100.0\%$ trap misapplication at every $\tau$; $\tau = 0.72$ causes $27.3\%$ hallucination misapplication even with $\delta = 0.12$; $\tau = 0.94$ drops valid drift recovery to $90.4\%$; and the interior plateau $\tau \in [0.78, 0.90], \delta \in [0.04, 0.12]$ centered at our default $(\tau=0.86, \delta=0.08)$ achieves \textbf{100.0\% F1}.
+
+\paragraph{Self-Feedback Bug Discovery.} During our first execution of Study 2, Gate 2 intercepted only \textbf{10/15} syntax faults (leaving \textbf{8.3\% CRSR}) because all five typed Python header mutations (\texttt{def bill(x: float) -> float}, missing trailing \texttt{:}) slipped past a naive \texttt{!strings.Contains(line, ":")} check fooled by parameter type annotations (\texttt{x: float}). Replacing it with a bracket- and string-aware \texttt{hasTopLevelColon} scanner raised Python syntax interception from $0/5 \to 5/5$ and dropped overall CRSR from $8.3\% \to \mathbf{0.0\%}$.
+
+% ============================================================================
+\section{Discussion and Threats to Validity}
+\label{sec:threats}
+
+\paragraph{Dynamic Dispatch, Duck Typing, and Macros.} Gate 3 achieves 100\% precision and recall on static Go ASTs and direct Python/TypeScript/Rust references. However, dynamic reflection (\texttt{getattr(obj, name)}), Python duck-typed methods sharing common short names across unrelated classes, or Rust procedural macros that generate identifiers at compile time lie outside lightweight static lexical/AST graphs. \textsc{AtomPatch} mitigates false positives by skipping variadic/spread calls (\texttt{*args}, \texttt{...spread}) and scoping Go package visibility, while relying on post-commit test suites (accelerated by companion \textsc{NoEcho}~\cite{noecho2026}) for deep semantic type checking.
+
+\paragraph{External Validity (Synthetic Benchmarks vs.\ Wild Repositories).} Studies 1--4 rigorously control drift modes, duplicate traps, cross-file refactoring patterns, and live \texttt{go test}/\texttt{pytest} execution across 240 deterministic tasks without live LLM API spend. Measuring live end-to-end SWE-bench Verified pass@1 gains when pairing \textsc{AtomPatch} (mutation channel) with \textsc{NoEcho} (observation channel) across frontier models is an important next step.
+
+\paragraph{Large Monorepo Scaling.} Gate 3 walks peer files of the same ecosystem (capped at 2,000 files, skipping \texttt{node\_modules}, \texttt{vendor}, \texttt{target}, \texttt{.git}). In multi-million-line monorepos, maintaining a persistent incremental symbol index or plugging into an existing Language Server Protocol (LSP) daemon is a natural extension.
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Agent-Computer Interfaces and Repository-Level Planning.} SWE-agent~\cite{yang2024sweagent} showed that bounded, lint-checked editing interfaces substantially improve coding agents over raw shell tools. CodePlan~\cite{bairi2024codeplan} formulated repository-level edits via adaptive dependency-graph planning, while SWE-Search~\cite{antoniades2025swesearch} explored Monte Carlo tree search over candidate patches. \textsc{AtomPatch} complements planning and search by providing an ultra-fast ($<0.3$\,ms), deterministic ACID transaction primitive that guarantees zero partial disk corruption on every single tool invocation.
+
+\paragraph{Patch Verification, Over-Editing, and Regression Recovery.} Recent 2026--2027 works highlight the severity of patch-layer failures: Goel et al.~\cite{goel2026overedit} quantified pervasive unnecessary over-editing in repository patches; Li et al.~\cite{li2026retrace} proposed bidirectional reconstruct-and-verify patch validation; Jiang et al.~\cite{jiang2026procpilot} demonstrated runtime intervention for reliable coding agents; and Anh and Luong~\cite{anh2026pcrr} revealed that coding agents recover at only 11.9\%--23.9\% Recovery@1 from partially regressed intermediate states (alongside error-delivery~\cite{woo2026sameerror} and retry-policy~\cite{hao2026far,he2026pivotopd} studies). \textsc{AtomPatch} attacks the root cause by preventing dirty partial states from ever reaching disk.
+
+\paragraph{Companion Observation-Channel Optimization.} \textsc{AtomPatch} pairs orthogonally with \textsc{NoEcho}~\cite{noecho2026}: \textsc{NoEcho} linearizes multi-turn observation tokens and preserves commercial KV prompt caches~\cite{lumer2026dontbreak,song2026capc}, while \textsc{AtomPatch} guarantees atomic, syntax-safe, propagation-checked mutations—closing both halves of the autonomous coding loop.
+
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Autonomous coding agents suffer avoidable patch failures, silent duplicate misapplications, and cascading multi-turn recovery loops because existing editing tools write unchecked mutations sequentially to disk. We formalized the \emph{Non-Atomic Multi-File Corruption Cascade}, proved \emph{Dual-Gate Uniqueness \& Hallucination Soundness} for tiered anchor resolution, proved \emph{Pre-Commit Interception Dominance} under two-tier cached API pricing, and presented \textsc{AtomPatch}—a zero-dependency ACID transactional code patching engine with sub-millisecond AST/lexical syntax and cross-file dependency propagation verification. Across 240 reproducible tasks and live \texttt{go test}/\texttt{pytest} executions, \textsc{AtomPatch} achieves 100.0\% drift recovery with 0.0\% adversarial trap misapplication, cuts Corrupted Repository State Rate from 75.0\% to 0.0\% with 100.0\% propagation F1 and 100.0\% byte-exact rollback integrity at 0.196\,ms mean overhead, intercepts faults 651$\times$--2,272$\times$ faster than test suites, and lowers expected two-tier cached repair costs by 1.5$\times$--9.9$\times$. All source code, MCP integrations, and reproducible benchmarks are released under MIT at \url{https://github.com/toddsky04-alt/atompatch}.
+
+\appendix
+\section{Reproducibility Checklist \& Interception Trace}
+\label{app:repro}
+
+\paragraph{Single-Command Reproduction.} Every table, vector figure, and compiled PDF is deterministically reproducible with zero external Go dependencies:
+{\scriptsize
+\begin{verbatim}
+git clone https://github.com/toddsky04-alt/atompatch
+cd atompatch
+go test -race ./...
+make paper  # Studies 1-4 + vector plots + PDF
+\end{verbatim}
+}
+
+\paragraph{Concrete Pre-Commit Propagation Interception Trace.} When an agent adds a required \texttt{region string} parameter to \texttt{ComputeTax} in \texttt{calc.go} without updating \texttt{checkout.go}, \textsc{AtomPatch} aborts in $<0.2$\,ms with zero bytes written to disk and pinpoints the exact caller line:
+{\scriptsize
+\begin{verbatim}
+!! [atompatch ABORTED: PROPAGATION GATE | 0 written]
+   pre-commit propagation gate blocked: 1 broken caller
+   - checkout.go:4: [ARITY_MISMATCH] ComputeTax
+     call passes 2 arg(s), updated sig expects 3 arg(s)
+       return subtotal + ComputeTax(subtotal, 0.08)
+   Fix: bundle caller update in atomic tx_multi_edit.
+\end{verbatim}
+}
+
+\balance
+{\footnotesize
+\bibliographystyle{plain}
+\bibliography{references}
+}
+
+\end{document}

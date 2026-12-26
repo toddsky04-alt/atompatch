@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "atompatch": {
+      "command": "atompatch",
+      "args": ["mcp", "--session", "default"]
+    }
+  }
+}

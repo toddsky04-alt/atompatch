@@ -1,0 +1,10 @@
+bin/
+dist/
+coverage.out
+*.tmp
+.DS_Store
+paper/main.aux
+paper/main.log
+paper/main.out
+paper/main.blg
+paper/main.pdf

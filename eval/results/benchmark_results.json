@@ -1,0 +1,544 @@
+{
+  "generated_at": "2026-12-26T21:31:50Z",
+  "go_version": "go1.24.3",
+  "platform": "linux/amd64",
+  "study1_resolution": {
+    "total_tasks": 180,
+    "classes": [
+      {
+        "class": "Exact Match (Control)",
+        "tasks": 25,
+        "expect_apply": true,
+        "strict_success": 25,
+        "strict_rate_pct": 100,
+        "naive_fuzzy_success": 25,
+        "naive_fuzzy_rate_pct": 100,
+        "atompatch_success": 25,
+        "atompatch_rate_pct": 100
+      },
+      {
+        "class": "Stale Line-Number Drift",
+        "tasks": 25,
+        "expect_apply": true,
+        "strict_success": 0,
+        "strict_rate_pct": 0,
+        "naive_fuzzy_success": 25,
+        "naive_fuzzy_rate_pct": 100,
+        "atompatch_success": 25,
+        "atompatch_rate_pct": 100
+      },
+      {
+        "class": "Tab/Space Indent Drift",
+        "tasks": 25,
+        "expect_apply": true,
+        "strict_success": 0,
+        "strict_rate_pct": 0,
+        "naive_fuzzy_success": 25,
+        "naive_fuzzy_rate_pct": 100,
+        "atompatch_success": 25,
+        "atompatch_rate_pct": 100
+      },
+      {
+        "class": "Trailing-Whitespace Drift",
+        "tasks": 25,
+        "expect_apply": true,
+        "strict_success": 0,
+        "strict_rate_pct": 0,
+        "naive_fuzzy_success": 25,
+        "naive_fuzzy_rate_pct": 100,
+        "atompatch_success": 25,
+        "atompatch_rate_pct": 100
+      },
+      {
+        "class": "Minor Context/Comment Drift",
+        "tasks": 25,
+        "expect_apply": true,
+        "strict_success": 0,
+        "strict_rate_pct": 0,
+        "naive_fuzzy_success": 25,
+        "naive_fuzzy_rate_pct": 100,
+        "atompatch_success": 25,
+        "atompatch_rate_pct": 100
+      },
+      {
+        "class": "Duplicate-Block Ambiguity Trap",
+        "tasks": 25,
+        "expect_apply": false,
+        "strict_success": 25,
+        "strict_rate_pct": 100,
+        "naive_fuzzy_success": 0,
+        "naive_fuzzy_rate_pct": 0,
+        "atompatch_success": 25,
+        "atompatch_rate_pct": 100
+      },
+      {
+        "class": "Asymmetric Near-Dup Trap",
+        "tasks": 15,
+        "expect_apply": false,
+        "strict_success": 15,
+        "strict_rate_pct": 100,
+        "naive_fuzzy_success": 0,
+        "naive_fuzzy_rate_pct": 0,
+        "atompatch_success": 15,
+        "atompatch_rate_pct": 100
+      },
+      {
+        "class": "Hallucinated-Block Trap",
+        "tasks": 15,
+        "expect_apply": false,
+        "strict_success": 15,
+        "strict_rate_pct": 100,
+        "naive_fuzzy_success": 0,
+        "naive_fuzzy_rate_pct": 0,
+        "atompatch_success": 15,
+        "atompatch_rate_pct": 100
+      }
+    ],
+    "resolvers": [
+      {
+        "name": "Strict StrReplace",
+        "valid_tasks": 125,
+        "valid_recovered": 25,
+        "recovery_rate_pct": 20,
+        "trap_tasks": 55,
+        "trap_misapplied": 0,
+        "misapplication_pct": 0,
+        "precision_pct": 100,
+        "recall_pct": 20,
+        "f1_pct": 33.33,
+        "avg_latency_us": 3.72
+      },
+      {
+        "name": "Naive Fuzzy (delta=0)",
+        "valid_tasks": 125,
+        "valid_recovered": 125,
+        "recovery_rate_pct": 100,
+        "trap_tasks": 55,
+        "trap_misapplied": 55,
+        "misapplication_pct": 100,
+        "precision_pct": 69.44,
+        "recall_pct": 100,
+        "f1_pct": 81.96,
+        "avg_latency_us": 888.75
+      },
+      {
+        "name": "AtomPatch 4-Tier (tau=0.86, delta=0.08)",
+        "valid_tasks": 125,
+        "valid_recovered": 125,
+        "recovery_rate_pct": 100,
+        "trap_tasks": 55,
+        "trap_misapplied": 0,
+        "misapplication_pct": 0,
+        "precision_pct": 100,
+        "recall_pct": 100,
+        "f1_pct": 100,
+        "avg_latency_us": 846
+      }
+    ]
+  },
+  "study2_atomic_propagation": {
+    "total_transactions": 60,
+    "engines": [
+      {
+        "engine": "Sequential Non-Atomic",
+        "total_transactions": 60,
+        "clean_committed": 15,
+        "faulty_transactions": 45,
+        "faults_blocked_pre_disk": 0,
+        "corrupted_repo_states": 45,
+        "crsr_pct": 75,
+        "prop_tp": 0,
+        "prop_fp": 0,
+        "prop_fn": 30,
+        "prop_precision_pct": 0,
+        "prop_recall_pct": 0,
+        "prop_f1_pct": 0,
+        "syntax_intercepted": 0,
+        "syntax_total": 15,
+        "rollback_checked": 0,
+        "rollback_exact_matches": 0,
+        "rollback_integrity_pct": 0,
+        "mean_gate1_us": 0,
+        "mean_gate2_us": 0,
+        "mean_gate3_us": 0,
+        "mean_total_us": 0
+      },
+      {
+        "engine": "AtomPatch ACID (3-Gate)",
+        "total_transactions": 60,
+        "clean_committed": 15,
+        "faulty_transactions": 45,
+        "faults_blocked_pre_disk": 45,
+        "corrupted_repo_states": 0,
+        "crsr_pct": 0,
+        "prop_tp": 30,
+        "prop_fp": 0,
+        "prop_fn": 0,
+        "prop_precision_pct": 100,
+        "prop_recall_pct": 100,
+        "prop_f1_pct": 100,
+        "syntax_intercepted": 15,
+        "syntax_total": 15,
+        "rollback_checked": 15,
+        "rollback_exact_matches": 15,
+        "rollback_integrity_pct": 100,
+        "mean_gate1_us": 25.08,
+        "mean_gate2_us": 25.03,
+        "mean_gate3_us": 77.32,
+        "mean_total_us": 196.18
+      }
+    ],
+    "by_language": [
+      {
+        "language": "Go (go/ast)",
+        "transactions": 20,
+        "seq_corrupted": 15,
+        "atompatch_corrupted": 0,
+        "prop_detected": 10,
+        "prop_expected": 10,
+        "syntax_detected": 5,
+        "syntax_expected": 5,
+        "mean_gate_total_ms": 0.246
+      },
+      {
+        "language": "Python",
+        "transactions": 20,
+        "seq_corrupted": 15,
+        "atompatch_corrupted": 0,
+        "prop_detected": 10,
+        "prop_expected": 10,
+        "syntax_detected": 5,
+        "syntax_expected": 5,
+        "mean_gate_total_ms": 0.158
+      },
+      {
+        "language": "TypeScript",
+        "transactions": 20,
+        "seq_corrupted": 15,
+        "atompatch_corrupted": 0,
+        "prop_detected": 10,
+        "prop_expected": 10,
+        "syntax_detected": 5,
+        "syntax_expected": 5,
+        "mean_gate_total_ms": 0.185
+      }
+    ]
+  },
+  "study3_interception_cost": {
+    "live_latency": [
+      {
+        "scenario": "Go Arity Mismatch vs `go test`",
+        "trials": 5,
+        "atompatch_gate_ms": 0.137,
+        "live_test_exec_ms": 89.19,
+        "speedup_x": 651
+      },
+      {
+        "scenario": "Go Syntax Fault vs `go test`",
+        "trials": 5,
+        "atompatch_gate_ms": 0.036,
+        "live_test_exec_ms": 81.8,
+        "speedup_x": 2272.2
+      },
+      {
+        "scenario": "Python Arity Mismatch vs `pytest`",
+        "trials": 5,
+        "atompatch_gate_ms": 0.105,
+        "live_test_exec_ms": 228.3,
+        "speedup_x": 2174.3
+      }
+    ],
+    "repair_costs": [
+      {
+        "provider": "Anthropic-Tier ($3/1M, 0.10x read)",
+        "dirty_recovery1_prob": 0.2,
+        "expected_dirty_turns": 5,
+        "non_atomic_cost_usd": 0.15504,
+        "atompatch_cost_usd": 0.015675,
+        "cost_saved_pct": 89.89,
+        "cost_reduction_x": 9.89
+      },
+      {
+        "provider": "Anthropic-Tier ($3/1M, 0.10x read)",
+        "dirty_recovery1_prob": 0.5,
+        "expected_dirty_turns": 2,
+        "non_atomic_cost_usd": 0.058704,
+        "atompatch_cost_usd": 0.015675,
+        "cost_saved_pct": 73.3,
+        "cost_reduction_x": 3.75
+      },
+      {
+        "provider": "Anthropic-Tier ($3/1M, 0.10x read)",
+        "dirty_recovery1_prob": 0.8,
+        "expected_dirty_turns": 1.25,
+        "non_atomic_cost_usd": 0.036276,
+        "atompatch_cost_usd": 0.015675,
+        "cost_saved_pct": 56.79,
+        "cost_reduction_x": 2.31
+      },
+      {
+        "provider": "OpenAI-Tier ($2.50/1M, 0.50x read)",
+        "dirty_recovery1_prob": 0.2,
+        "expected_dirty_turns": 5,
+        "non_atomic_cost_usd": 0.31,
+        "atompatch_cost_usd": 0.04405,
+        "cost_saved_pct": 85.79,
+        "cost_reduction_x": 7.04
+      },
+      {
+        "provider": "OpenAI-Tier ($2.50/1M, 0.50x read)",
+        "dirty_recovery1_prob": 0.5,
+        "expected_dirty_turns": 2,
+        "non_atomic_cost_usd": 0.1102,
+        "atompatch_cost_usd": 0.04405,
+        "cost_saved_pct": 60.03,
+        "cost_reduction_x": 2.5
+      },
+      {
+        "provider": "OpenAI-Tier ($2.50/1M, 0.50x read)",
+        "dirty_recovery1_prob": 0.8,
+        "expected_dirty_turns": 1.25,
+        "non_atomic_cost_usd": 0.06715,
+        "atompatch_cost_usd": 0.04405,
+        "cost_saved_pct": 34.4,
+        "cost_reduction_x": 1.52
+      },
+      {
+        "provider": "Gemini-Tier ($1.25/1M, 0.25x read)",
+        "dirty_recovery1_prob": 0.2,
+        "expected_dirty_turns": 5,
+        "non_atomic_cost_usd": 0.0935,
+        "atompatch_cost_usd": 0.012025,
+        "cost_saved_pct": 87.14,
+        "cost_reduction_x": 7.78
+      },
+      {
+        "provider": "Gemini-Tier ($1.25/1M, 0.25x read)",
+        "dirty_recovery1_prob": 0.5,
+        "expected_dirty_turns": 2,
+        "non_atomic_cost_usd": 0.03395,
+        "atompatch_cost_usd": 0.012025,
+        "cost_saved_pct": 64.58,
+        "cost_reduction_x": 2.82
+      },
+      {
+        "provider": "Gemini-Tier ($1.25/1M, 0.25x read)",
+        "dirty_recovery1_prob": 0.8,
+        "expected_dirty_turns": 1.25,
+        "non_atomic_cost_usd": 0.020788,
+        "atompatch_cost_usd": 0.012025,
+        "cost_saved_pct": 42.15,
+        "cost_reduction_x": 1.73
+      }
+    ]
+  },
+  "study4_ablation_pareto": {
+    "ablation": [
+      {
+        "stage": "1. Exact Only",
+        "study1_valid_pct": 20,
+        "study1_trap_safe_pct": 100,
+        "study2_safe_pct": 25,
+        "overall_safe_score_pct": 39.58
+      },
+      {
+        "stage": "2. +IndentNorm (T2)",
+        "study1_valid_pct": 80,
+        "study1_trap_safe_pct": 100,
+        "study2_safe_pct": 25,
+        "overall_safe_score_pct": 70.83
+      },
+      {
+        "stage": "3. +FuzzyMargin (T3)",
+        "study1_valid_pct": 100,
+        "study1_trap_safe_pct": 100,
+        "study2_safe_pct": 25,
+        "overall_safe_score_pct": 81.25
+      },
+      {
+        "stage": "4. +SyntaxGate (G2)",
+        "study1_valid_pct": 100,
+        "study1_trap_safe_pct": 100,
+        "study2_safe_pct": 50,
+        "overall_safe_score_pct": 87.5
+      },
+      {
+        "stage": "5. +PropGate (Full)",
+        "study1_valid_pct": 100,
+        "study1_trap_safe_pct": 100,
+        "study2_safe_pct": 100,
+        "overall_safe_score_pct": 100
+      }
+    ],
+    "pareto": [
+      {
+        "tau": 0.72,
+        "delta": 0,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 100,
+        "f1_pct": 81.96
+      },
+      {
+        "tau": 0.72,
+        "delta": 0.04,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 27.27,
+        "f1_pct": 94.34
+      },
+      {
+        "tau": 0.72,
+        "delta": 0.08,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 27.27,
+        "f1_pct": 94.34
+      },
+      {
+        "tau": 0.72,
+        "delta": 0.12,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 27.27,
+        "f1_pct": 94.34
+      },
+      {
+        "tau": 0.78,
+        "delta": 0,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 72.73,
+        "f1_pct": 86.21
+      },
+      {
+        "tau": 0.78,
+        "delta": 0.04,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.78,
+        "delta": 0.08,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.78,
+        "delta": 0.12,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.82,
+        "delta": 0,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 72.73,
+        "f1_pct": 86.21
+      },
+      {
+        "tau": 0.82,
+        "delta": 0.04,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.82,
+        "delta": 0.08,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.82,
+        "delta": 0.12,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.86,
+        "delta": 0,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 72.73,
+        "f1_pct": 86.21
+      },
+      {
+        "tau": 0.86,
+        "delta": 0.04,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.86,
+        "delta": 0.08,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.86,
+        "delta": 0.12,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.9,
+        "delta": 0,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 72.73,
+        "f1_pct": 86.21
+      },
+      {
+        "tau": 0.9,
+        "delta": 0.04,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.9,
+        "delta": 0.08,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.9,
+        "delta": 0.12,
+        "recovery_rate_pct": 100,
+        "misapplication_pct": 0,
+        "f1_pct": 100
+      },
+      {
+        "tau": 0.94,
+        "delta": 0,
+        "recovery_rate_pct": 90.4,
+        "misapplication_pct": 72.73,
+        "f1_pct": 81.3
+      },
+      {
+        "tau": 0.94,
+        "delta": 0.04,
+        "recovery_rate_pct": 90.4,
+        "misapplication_pct": 0,
+        "f1_pct": 94.96
+      },
+      {
+        "tau": 0.94,
+        "delta": 0.08,
+        "recovery_rate_pct": 90.4,
+        "misapplication_pct": 0,
+        "f1_pct": 94.96
+      },
+      {
+        "tau": 0.94,
+        "delta": 0.12,
+        "recovery_rate_pct": 90.4,
+        "misapplication_pct": 0,
+        "f1_pct": 94.96
+      }
+    ]
+  }
+}
