@@ -59,17 +59,17 @@ Elias Lumer, Faheem Nizar, Akshaya Jangiti, Kevin Frank, Anmol Gulati, Mandar
   long-horizon agentic tasks.
 \newblock {\em arXiv preprint arXiv:2601.06007}, 2026.
 
+\bibitem{noecho2026}
+Ju~Won Park.
+\newblock {NoEcho}: Eliminating quadratic echo amplification and thrashing
+  loops in coding agents via append-only semantic deltas.
+\newblock \url{https://github.com/toddsky04-alt/noecho}, December 2026.
+
 \bibitem{song2026capc}
 Yan Song.
 \newblock Cache-aware prompt compression: A two-tier cost model for {LLM} {API}
   caching.
 \newblock {\em arXiv preprint arXiv:2607.15516}, 2026.
-
-\bibitem{noecho2026}
-{toddsky04-alt (NoEcho Research)}.
-\newblock {NoEcho}: Eliminating quadratic echo amplification and thrashing
-  loops in coding agents via append-only semantic deltas.
-\newblock \url{https://github.com/toddsky04-alt/noecho}, December 2026.
 
 \bibitem{woo2026sameerror}
 Sunghyeun Woo, Javier Conde, and Pedro Reviriego.

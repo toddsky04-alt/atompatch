@@ -3,7 +3,10 @@ title: "AtomPatch: Atomic Transactional Code Patching with Pre-Commit AST and Cr
 message: "If you use AtomPatch, its theoretical results, or the 4-study evaluation suite in your research, please cite the paper below."
 type: software
 authors:
-  - name: "toddsky04-alt (AtomPatch Research)"
+  - family-names: "Park"
+    given-names: "Ju Won"
+    affiliation: "Independent Researcher"
+    email: "toddsky04@gmail.com"
 version: "0.1.0"
 date-released: "2026-12-26"
 license: MIT
@@ -29,7 +32,10 @@ preferred-citation:
   type: article
   title: "AtomPatch: Atomic Transactional Code Patching with Pre-Commit AST and Cross-File Propagation Verification for AI Coding Agents"
   authors:
-    - name: "toddsky04-alt (AtomPatch Research)"
+    - family-names: "Park"
+      given-names: "Ju Won"
+      affiliation: "Independent Researcher"
+      email: "toddsky04@gmail.com"
   year: 2026
   month: 12
   url: "https://github.com/toddsky04-alt/atompatch/blob/main/paper/atompatch_paper.pdf"

@@ -160,9 +160,9 @@ atompatch log                                  # transaction history & pre-commi
 If you use **AtomPatch**, its theoretical results, or the 4-study evaluation suite in your research or engineering work, please cite:
 
 ```bibtex
-@article{atompatch2026,
+@article{park2026atompatch,
   title   = {AtomPatch: Atomic Transactional Code Patching with Pre-Commit AST and Cross-File Propagation Verification for AI Coding Agents},
-  author  = {{toddsky04-alt (AtomPatch Research)}},
+  author  = {Park, Ju Won},
   year    = {2026},
   month   = {December},
   note    = {Software and reproducible evaluation suite available at \url{https://github.com/toddsky04-alt/atompatch}},
