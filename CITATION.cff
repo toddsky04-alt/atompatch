@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+title: "AtomPatch: Atomic Transactional Code Patching with Pre-Commit AST and Cross-File Propagation Verification for AI Coding Agents"
+message: "If you use AtomPatch, its theoretical results, or the 4-study evaluation suite in your research, please cite the paper below."
+type: software
+authors:
+  - name: "toddsky04-alt (AtomPatch Research)"
+version: "0.1.0"
+date-released: "2026-12-26"
+license: MIT
+repository-code: "https://github.com/toddsky04-alt/atompatch"
+url: "https://github.com/toddsky04-alt/atompatch/blob/main/paper/atompatch_paper.pdf"
+abstract: >-
+  Autonomous LLM coding agents suffer from fragile string-replace failures,
+  silent duplicate-block misapplications, and non-atomic multi-file partial
+  corruptions. AtomPatch is a zero-dependency ACID write-ahead shadow transaction
+  engine enforcing a 4-tier dual-gated (tau, delta) anchor resolver, pre-commit
+  AST/lexical syntax verification, and cross-file symbol and signature-arity
+  dependency propagation checking before writing a single byte to disk.
+keywords:
+  - ai-agents
+  - coding-agent
+  - code-patching
+  - transactions
+  - ast
+  - static-analysis
+  - mcp
+  - software-engineering
+preferred-citation:
+  type: article
+  title: "AtomPatch: Atomic Transactional Code Patching with Pre-Commit AST and Cross-File Propagation Verification for AI Coding Agents"
+  authors:
+    - name: "toddsky04-alt (AtomPatch Research)"
+  year: 2026
+  month: 12
+  url: "https://github.com/toddsky04-alt/atompatch/blob/main/paper/atompatch_paper.pdf"
